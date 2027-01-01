@@ -84,7 +84,7 @@ async function startWhatsApp(): Promise<void> {
   const { state, saveCreds } = await useMultiFileAuthState(authPath);
   const socket = makeWASocket({
     auth: state,
-    logger: pino({ level: "silent" }),
+    logger: pino({ level: "warn" }),
     printQRInTerminal: false,
     markOnlineOnConnect: false,
     syncFullHistory: false,
@@ -103,6 +103,7 @@ async function startWhatsApp(): Promise<void> {
         : "WhatsApp connected. Observe-only mode: no replies are sent.");
     }
     if (connection === "close") {
+      console.error("[WhatsApp disconnect detail]", lastDisconnect?.error instanceof Error ? lastDisconnect.error.stack ?? lastDisconnect.error.message : lastDisconnect?.error ?? "No disconnect error supplied");
       const statusCode = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
       if (statusCode === DisconnectReason.loggedOut) {
         console.error("WhatsApp session logged out. Remove the local auth folder and pair again.");
