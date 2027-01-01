@@ -1,10 +1,10 @@
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
 import { emptyProfile, updateProfile } from "./analyzer.js";
-import type { GroupProfile, MessageInput } from "./types.js";
+import type { GroupProfile, MessageInput, StyleProfile } from "./types.js";
 
 type StoredMessage = { groupId: string; participantId: string; text: string; timestamp: number };
-type DatabaseFile = { profiles: Record<string, ReturnType<typeof emptyProfile>>; messages: StoredMessage[] };
+type DatabaseFile = { profiles: Record<string, StyleProfile>; messages: StoredMessage[] };
 
 export class Store {
   private data: DatabaseFile = { profiles: {}, messages: [] };
@@ -33,12 +33,8 @@ export class Store {
   record(message: MessageInput): GroupProfile {
     const old = this.getProfile(message.groupId);
     const next = updateProfile(old, message);
-    this.data.profiles[message.groupId] = {
-      messagesSeen: next.messagesSeen,
-      humorScore: next.humorScore,
-      formalityScore: next.formalityScore,
-      commonWords: next.commonWords
-    };
+    const { groupId: _groupId, ...profile } = next;
+    this.data.profiles[message.groupId] = profile;
     this.data.messages.push({
       groupId: message.groupId,
       participantId: message.participantId,
@@ -53,7 +49,7 @@ export class Store {
       else counts.set(id, count + 1);
     }
     this.persist();
-    return { groupId: message.groupId, ...next };
+    return next;
   }
 
   getRecentContext(groupId: string): Array<{ participantId: string; text: string }> {
@@ -65,7 +61,7 @@ export class Store {
 
   getProfile(groupId: string): GroupProfile {
     const profile = this.data.profiles[groupId];
-    return profile ? { groupId, ...profile } : { groupId, ...emptyProfile() };
+    return { groupId, ...(profile ?? emptyProfile()) };
   }
 
   close(): void {
