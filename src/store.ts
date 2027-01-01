@@ -48,7 +48,7 @@ export class Store {
       else counts.set(id, count + 1);
     }
     this.persist();
-    return next;
+    return { groupId: message.groupId, ...next };
   }
 
   getRecentContext(groupId: string): Array<{ participantId: string; text: string }> {
