@@ -1,33 +1,34 @@
 # ZqurmBot
 
-Adaptive Azerbaijani WhatsApp group companion. Version 0.2 adds a real WhatsApp Web connection in **observe-only mode**.
+Adaptive Azerbaijani WhatsApp group companion. Version 0.3 adds an AI response engine using local Ollama.
 
-## What works
-- Pairs through WhatsApp Linked devices using a terminal QR code.
-- Receives new messages from groups and ignores private chats and the bot's own messages.
-- Builds a persistent group-level conversation-style profile in SQLite.
-- Derives a relaxed/neutral/formal tone and humor level from observed language.
-- Does not send replies. AI-generated responses and safe reply controls are a later milestone.
+## Features
+- WhatsApp Web pairing through Linked devices using a terminal QR code.
+- Learns aggregate group conversation style, humor and formality.
+- Stores a bounded recent context and group profile in SQLite.
+- Local AI generation through Ollama; no paid AI API key is required.
+- Replies only in explicit `reply` mode and only when the bot name is mentioned or its WhatsApp account is tagged.
+- 30-second per-group reply cooldown; private chats and unaddressed messages are ignored.
 
 ## Requirements
 - Node.js 20+
-- A computer or persistent Node.js host with terminal access for QR pairing
-- A dedicated WhatsApp number is strongly recommended
+- Ollama running on the same host (or a reachable private Ollama server)
+- Download a model, for example: `ollama pull qwen2.5:3b`
+- A persistent Node.js host for live WhatsApp connectivity
 
-## Run locally
+## Setup
 1. Copy `.env.example` to `.env`.
 2. Run `npm install`.
-3. Run `npm test` and `npm run build`.
-4. For the local demo, run `npm run dev`.
-5. For WhatsApp pairing, set `BOT_MODE=connect` in `.env` and run `npm run dev`.
-6. Scan the terminal QR code in WhatsApp → Linked devices → Link a device.
+3. Start Ollama and download the model: `ollama pull qwen2.5:3b`.
+4. Set `BOT_MODE=connect` to observe groups without sending messages, or `BOT_MODE=reply` to enable AI responses to direct mentions.
+5. Run `npm run dev` and scan the QR code from WhatsApp → Linked devices → Link a device.
 
-The local `.auth` directory contains login credentials. Keep it private, never upload it to GitHub, and never share its contents or QR code publicly. If pairing is lost, run the pairing flow again.
+Use `BOT_MODE=analyze` for the local demo. Ollama inference is local and does not require a paid API key, but the machine still needs enough memory and CPU/GPU to run the selected model.
 
-## Important limitations
-Baileys uses the unofficial WhatsApp Web protocol. It is not an official WhatsApp Business Groups integration, may break, and may lead to account restrictions. Access to existing groups is not guaranteed. Obtain clear consent from group members before analyzing messages.
+## Safety and limitations
+Baileys uses the unofficial WhatsApp Web protocol. It may break or lead to account restrictions; access to existing groups is not guaranteed. A dedicated number is recommended. Group members should be informed and agree to message analysis.
 
-GitHub Actions only runs CI checks; it is not an always-on WhatsApp server. A live bot needs a persistent Node.js host. This release only observes and analyzes messages: it does not reply, call an AI model, or send messages.
+The bot does not reply to every group message. It responds only when addressed by name or tagged, and applies a cooldown. GitHub Actions is CI, not an always-on WhatsApp server. The local `.auth` folder contains login credentials; never commit or share it.
 
 ## Privacy
-Only group messages received while connected are analyzed. The database stores aggregate style signals and a bounded recent context (up to 20 messages per group, each truncated to 500 characters). Do not use it to infer sensitive traits. Inform members and provide an opt-out/removal process before real deployment.
+Only new group messages received while connected are analyzed. The database stores aggregate style signals and up to 20 recent messages per group (each truncated to 500 characters). The AI prompt uses a short recent context. Do not use this system to infer sensitive traits. Provide a way for group members to opt out and delete their group data.
