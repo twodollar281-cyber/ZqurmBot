@@ -32,6 +32,11 @@ export class Store {
       (SELECT id FROM recent_context WHERE group_id = ? ORDER BY id DESC LIMIT 20)`).run(message.groupId, message.groupId);
     return { groupId: message.groupId, ...next };
   }
+  getRecentContext(groupId: string): Array<{ participantId: string; text: string }> {
+    return this.db.prepare(
+      "SELECT participant_id AS participantId, text FROM recent_context WHERE group_id = ? ORDER BY id DESC LIMIT 12"
+    ).all(groupId).reverse() as Array<{ participantId: string; text: string }>;
+  }
   getProfile(groupId: string): GroupProfile {
     const row = this.db.prepare("SELECT profile_json FROM group_profiles WHERE group_id = ?").get(groupId) as { profile_json: string } | undefined;
     return row ? { groupId, ...JSON.parse(row.profile_json) as ReturnType<typeof emptyProfile> } : { groupId, ...emptyProfile() };
