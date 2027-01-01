@@ -36,3 +36,8 @@ The bot does not reply to every group message. It responds only when addressed b
 
 ## Privacy
 Only new group messages received while connected are analyzed. The database stores aggregate style signals and up to 20 recent messages per group (each truncated to 500 characters). The AI prompt uses a short recent context. Do not use this system to infer sensitive traits. Provide a way for group members to opt out and delete their group data.
+
+
+## Android phone deployment
+
+Run ZqurmBot directly on Android with Termux (no Docker required). Follow [the Termux setup guide](termux/README.md). The Android path uses a portable JSON store instead of a native SQLite module. The WhatsApp process can run on the phone, but AI replies still require a reachable Ollama-compatible endpoint; a fully on-device model runtime is not included yet.
