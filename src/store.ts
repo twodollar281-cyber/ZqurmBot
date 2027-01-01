@@ -1,45 +1,74 @@
-import Database from "better-sqlite3";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
 import { emptyProfile, updateProfile } from "./analyzer.js";
 import type { GroupProfile, MessageInput } from "./types.js";
 
+type StoredMessage = { groupId: string; participantId: string; text: string; timestamp: number };
+type DatabaseFile = { profiles: Record<string, ReturnType<typeof emptyProfile>>; messages: StoredMessage[] };
+
 export class Store {
-  private db: Database.Database;
+  private data: DatabaseFile = { profiles: {}, messages: [] };
+  private path: string;
+
   constructor(path: string) {
+    this.path = path;
     mkdirSync(dirname(path), { recursive: true });
-    this.db = new Database(path);
-    this.db.pragma("journal_mode = WAL");
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS group_profiles (
-        group_id TEXT PRIMARY KEY, profile_json TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS recent_context (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        group_id TEXT NOT NULL, participant_id TEXT NOT NULL,
-        text TEXT NOT NULL, created_at INTEGER NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS idx_context_group ON recent_context(group_id, id);
-    `);
+    try {
+      const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<DatabaseFile>;
+      this.data.profiles = parsed.profiles ?? {};
+      this.data.messages = parsed.messages ?? [];
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw new Error(`Cannot read bot database at ${path}: ${String(error)}`);
+      }
+    }
   }
+
+  private persist(): void {
+    const temporary = `${this.path}.tmp`;
+    writeFileSync(temporary, JSON.stringify(this.data), "utf8");
+    renameSync(temporary, this.path);
+  }
+
   record(message: MessageInput): GroupProfile {
     const old = this.getProfile(message.groupId);
     const next = updateProfile(old, message);
-    this.db.prepare("INSERT OR REPLACE INTO group_profiles VALUES (?, ?)").run(message.groupId, JSON.stringify(next));
-    this.db.prepare("INSERT INTO recent_context(group_id, participant_id, text, created_at) VALUES (?, ?, ?, ?)")
-      .run(message.groupId, message.participantId, message.text.slice(0, 500), message.timestamp ?? Date.now());
-    this.db.prepare(`DELETE FROM recent_context WHERE group_id = ? AND id NOT IN
-      (SELECT id FROM recent_context WHERE group_id = ? ORDER BY id DESC LIMIT 20)`).run(message.groupId, message.groupId);
+    this.data.profiles[message.groupId] = {
+      messagesSeen: next.messagesSeen,
+      humorScore: next.humorScore,
+      formalityScore: next.formalityScore,
+      commonWords: next.commonWords
+    };
+    this.data.messages.push({
+      groupId: message.groupId,
+      participantId: message.participantId,
+      text: message.text.slice(0, 500),
+      timestamp: message.timestamp ?? Date.now()
+    });
+    const counts = new Map<string, number>();
+    for (let i = this.data.messages.length - 1; i >= 0; i--) {
+      const id = this.data.messages[i].groupId;
+      const count = counts.get(id) ?? 0;
+      if (count >= 20) this.data.messages.splice(i, 1);
+      else counts.set(id, count + 1);
+    }
+    this.persist();
     return { groupId: message.groupId, ...next };
   }
+
   getRecentContext(groupId: string): Array<{ participantId: string; text: string }> {
-    return this.db.prepare(
-      "SELECT participant_id AS participantId, text FROM recent_context WHERE group_id = ? ORDER BY id DESC LIMIT 12"
-    ).all(groupId).reverse() as Array<{ participantId: string; text: string }>;
+    return this.data.messages
+      .filter(message => message.groupId === groupId)
+      .slice(-12)
+      .map(({ participantId, text }) => ({ participantId, text }));
   }
+
   getProfile(groupId: string): GroupProfile {
-    const row = this.db.prepare("SELECT profile_json FROM group_profiles WHERE group_id = ?").get(groupId) as { profile_json: string } | undefined;
-    return row ? { groupId, ...JSON.parse(row.profile_json) as ReturnType<typeof emptyProfile> } : { groupId, ...emptyProfile() };
+    const profile = this.data.profiles[groupId];
+    return profile ? { groupId, ...profile } : { groupId, ...emptyProfile() };
   }
-  close() { this.db.close(); }
+
+  close(): void {
+    this.persist();
+  }
 }
