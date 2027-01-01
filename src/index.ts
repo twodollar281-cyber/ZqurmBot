@@ -103,7 +103,15 @@ async function startWhatsApp(): Promise<void> {
         : "WhatsApp connected. Observe-only mode: no replies are sent.");
     }
     if (connection === "close") {
-      console.error("[WhatsApp disconnect detail]", lastDisconnect?.error instanceof Error ? lastDisconnect.error.stack ?? lastDisconnect.error.message : lastDisconnect?.error ?? "No disconnect error supplied");
+      const disconnectError = lastDisconnect?.error as (Error & { data?: unknown; output?: unknown; isBoom?: boolean }) | undefined;
+      console.error("[WhatsApp disconnect detail]", JSON.stringify({
+        name: disconnectError?.name,
+        message: disconnectError?.message,
+        data: disconnectError?.data,
+        output: disconnectError?.output,
+        isBoom: disconnectError?.isBoom,
+        stack: disconnectError?.stack
+      }, null, 2));
       const statusCode = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
       if (statusCode === DisconnectReason.loggedOut) {
         console.error("WhatsApp session logged out. Remove the local auth folder and pair again.");
