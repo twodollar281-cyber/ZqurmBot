@@ -33,8 +33,7 @@ export class Store {
   record(message: MessageInput): GroupProfile {
     const old = this.getProfile(message.groupId);
     const next = updateProfile(old, message);
-    const { groupId: _groupId, ...profile } = next;
-    this.data.profiles[message.groupId] = profile;
+    this.data.profiles[message.groupId] = next;
     this.data.messages.push({
       groupId: message.groupId,
       participantId: message.participantId,
