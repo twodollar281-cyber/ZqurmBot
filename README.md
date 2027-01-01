@@ -11,10 +11,14 @@ Adaptive Azerbaijani WhatsApp group companion. Version 0.3 adds an AI response e
 - 30-second per-group reply cooldown; private chats and unaddressed messages are ignored.
 
 ## Requirements
-- Node.js 20+
+- Node.js 22+
 - Ollama running on the same host (or a reachable private Ollama server)
 - Download a model, for example: `ollama pull qwen2.5:3b`
 - A persistent Node.js host for live WhatsApp connectivity
+
+## Docker deployment
+
+For an always-on server or computer, use the Docker Compose deployment. It runs the bot and Ollama in persistent containers, downloads the selected model on first startup, and preserves the WhatsApp session and database in named volumes. See [deploy/README.md](deploy/README.md). Docker restart policies help recover from process crashes, but a powered-on host and internet connection are still required.
 
 ## Setup
 1. Copy `.env.example` to `.env`.
