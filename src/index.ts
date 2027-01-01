@@ -20,6 +20,8 @@ const authPath = process.env.WHATSAPP_AUTH_DIR ?? "./.auth";
 const store = new Store(databasePath);
 const lastReplyAt = new Map<string, number>();
 const cooldownMs = 30_000;
+let reconnectTimer: NodeJS.Timeout | undefined;
+let shuttingDown = false;
 
 function messageText(message: WAMessage): string {
   const content = message.message;
@@ -106,9 +108,14 @@ async function startWhatsApp(): Promise<void> {
         console.error("WhatsApp session logged out. Remove the local auth folder and pair again.");
         store.close();
         process.exitCode = 1;
-      } else {
-        console.log("WhatsApp disconnected; reconnecting...");
-        void startWhatsApp();
+      } else if (!shuttingDown && !reconnectTimer) {
+        console.log("WhatsApp disconnected; retrying connection in 5 seconds...");
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = undefined;
+          void startWhatsApp().catch(error => {
+            console.error("WhatsApp reconnect attempt failed:", error);
+          });
+        }, 5_000);
       }
     }
   });
@@ -143,14 +150,16 @@ async function main(): Promise<void> {
   store.close();
 }
 
-process.on("SIGINT", () => {
+function shutdown(): void {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  if (reconnectTimer) clearTimeout(reconnectTimer);
   store.close();
   process.exit(0);
-});
-process.on("SIGTERM", () => {
-  store.close();
-  process.exit(0);
-});
+}
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
 
 main().catch((error: unknown) => {
   console.error("ZqurmBot failed to start:", error);
